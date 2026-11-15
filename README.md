@@ -138,3 +138,10 @@ Worklog metadata create/update/merge logs include operations, IDs, counts, HTTP 
 ### Inhibition evidence housekeeping
 
 The database-housekeeping DAG forwards its effective Alert History retention policy to the Alertmanager evidence owner in a bounded optional task. The master database flag and dry-run policy are honored. Configure `ALERTMANAGER_APIKEY_FILE` (default `/run/secrets/alertmanager_apikey`) and optionally `INHIBITION_CLEANUP_URL` for custom service locations; the shared OSCAR Compose mounts the credential. No independent retention policy is introduced. Cleanup unavailable does not fail ordinary History cleanup.
+
+## Object storage artifacts
+
+`ObjectStorageHook` provides direct, verified-TLS RustFS access through the existing
+Airflow S3 provider and a scoped Airflow/Vault connection. Upload files and pass
+bucket/key references to downstream tasks. See [setup, rotation and workflow examples](examples/README-object-storage.md).
+The opt-in [two-task example](examples/object_storage_handoff.py) is outside `dags/`.
