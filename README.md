@@ -135,6 +135,10 @@ Regression command from `oscar-airflow3-code` (or after `./oscar workflow sync`)
 
 Worklog metadata create/update/merge logs include operations, IDs, counts, HTTP status and exception classification; submitted/existing metadata and request/response bodies are not logged. Write exceptions expose HTTP status without copying upstream response bodies. The regression suite covers INFO/DEBUG rejection logging, valid empty-value merge, nullable collections, invalid falsy inputs, and the actual metadata argument expressions from eight DAG call sites.
 
+### Inhibition evidence housekeeping
+
+The database-housekeeping DAG forwards its effective Alert History retention policy to the Alertmanager evidence owner in a bounded optional task. The master database flag and dry-run policy are honored. Configure `ALERTMANAGER_APIKEY_FILE` (default `/run/secrets/alertmanager_apikey`) and optionally `INHIBITION_CLEANUP_URL` for custom service locations; the shared OSCAR Compose mounts the credential. No independent retention policy is introduced. Cleanup unavailable does not fail ordinary History cleanup.
+
 ## Object storage artifacts
 
 `ObjectStorageHook` provides direct, verified-TLS RustFS access through the existing

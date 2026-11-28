@@ -11,6 +11,7 @@ from airflow.providers.standard.operators.empty import EmptyOperator
 
 from hooks.worklog_hook import WorkLogHook, WorkLogType  # type: ignore
 from helpers import oscar_housekeeping_config as housekeeping_config
+from helpers.inhibition_cleanup import clean_retained_inhibition
 import mysql.connector
 from airflow.sdk.observability import stats
 
@@ -1018,6 +1019,21 @@ def clean_alert_history(**context):
     finally:
         cursor.close()
         db.close()
+
+@task
+def clean_inhibition_evidence(**context):
+    """Optional relationship cleanup cannot fail or delay normal History cleanup."""
+    if housekeeping_config.DRY_RUN_MODE:
+        return {'skipped': 'dry_run'}
+    policy = policy_for(context, 'alert_history')
+    try:
+        return clean_retained_inhibition(
+            retention_enabled=bool(policy['enabled'] and housekeeping_config.ENABLE_DATABASE_CLEANUP),
+            retention_days=policy['retention_days'])
+    except Exception:
+        logger.warning('Optional inhibition evidence cleanup unavailable; retry on next housekeeping run')
+        return {'unavailable': True}
+
 
 @task
 def clean_alert_history_records(**context):
@@ -2696,6 +2712,9 @@ with DAG(
         retry_delay=timedelta(minutes=housekeeping_config.RETRY_DELAY_MINUTES),
     )()
 
+    clean_inhibition_evidence_task = clean_inhibition_evidence.override(
+        retries=0, execution_timeout=timedelta(seconds=60),
+    )()
     clean_worklogs_task = clean_worklogs.override(
         on_success_callback=_cleanup_success,
         on_failure_callback=_cleanup_failure,
@@ -2714,6 +2733,7 @@ with DAG(
         clean_task_history_task,
         clean_alert_history_task,
         clean_alert_history_records_task,
+        clean_inhibition_evidence_task,
         clean_notification_audit_history_task,
         clean_ticketing_audit_history_task,
         clean_user_audit_history_task,
